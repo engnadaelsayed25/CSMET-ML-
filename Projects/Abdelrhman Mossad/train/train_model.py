@@ -1,30 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-train_model.py
-==============
-إعادة إنتاج موديل تصنيف المخلفات من الصفر.
-
-الداتا: TrashNet (Gary Thung و Mindy Yang, مشروع CS229 في Stanford)
-  2527 صورة، 6 أصناف: cardboard, glass, metal, paper, plastic, trash
-  تحميل: https://huggingface.co/datasets/garythung/trashnet/resolve/main/dataset-resized.zip
-  نفس الداتا متاحة على Kaggle بالاسم "TrashNet" أو "Garbage Classification".
-  (داتا Kaggle اللي اسمها waste classification data فيها صنفين بس: organic/recyclable،
-   فمش مناسبة لمطلوب الفكرة اللي عايزة ورق وبلاستيك وزجاج.)
-
-الخطوات:
-  1) تحميل الداتا وفك الضغط في مجلد dataset-resized/ جنب السكربت.
-  2) استخراج features من EfficientNet-B0 (أوزان ImageNet) لكل صورة: نسخة eval ونسخة مقلوبة أفقيًا،
-     ونسختين augmentation للتدريب.
-  3) تدريب رأس التصنيف (MLP صغير) على الـ features، مع اختيار عدد epochs على مجموعة التحقق.
-  4) إعادة تدريب على train+val، وتقييم على test (accuracy, macro F1, per-class F1, confusion matrix).
-  5) تصدير الموديل كامل (backbone + رأس التصنيف + TTA) إلى ONNX.
-
-التشغيل:
-  pip install -r requirements-train.txt
-  python train_model.py --data ./dataset-resized --out ./out
-
-بياخد تقريبًا 8 دقايق على CPU عادي (من غير GPU).
-"""
 import argparse, glob, json, os, time
 import numpy as np
 import torch
