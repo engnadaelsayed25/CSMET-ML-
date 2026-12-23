@@ -1,78 +1,51 @@
+"""Train the SMS spam classifier with the project settings."""
 
-import pandas as pd
-import re
-import pickle
+from pathlib import Path
 
-from sklearn.model_selection import train_test_split
+import joblib
+import csv
+from urllib.request import urlopen
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.model_selection import train_test_split
 from sklearn.naive_bayes import MultinomialNB
-from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
 
-# 1. Load dataset
-data = pd.read_csv(
-    "dataset/spam.csv",
-    sep="\t",
-    header=None,
-    names=["label", "message"],
-    encoding="utf-8"
+
+BASE_DIR = Path(__file__).resolve().parent
+DATA_URL = (
+    "https://raw.githubusercontent.com/justmarkham/pycon-2016-tutorial/"
+    "master/data/sms.tsv"
 )
+RANDOM_STATE = 42
 
-print("Dataset loaded successfully!")
-print(data.head())
 
-# 2. Convert labels to numbers
-data["label"] = data["label"].map({
-    "ham": 0,
-    "spam": 1
-})
+def main():
+    # The source file has two tab-separated columns and no header: label, message.
+    with urlopen(DATA_URL) as response:
+        rows = list(csv.reader(response.read().decode("utf-8").splitlines(), delimiter="\t"))
+    rows = [(row[0], row[1]) for row in rows if len(row) >= 2 and row[0] in {"ham", "spam"}]
+    texts = [text for _, text in rows]
+    labels = [1 if label == "spam" else 0 for label, _ in rows]
 
-# 3. Clean messages
-def clean_text(text):
-    text = str(text).lower()
-    text = re.sub(r"[^a-z0-9\s]", "", text)
-    return text
+    X_train, X_test, y_train, y_test = train_test_split(
+        texts,
+        labels,
+        test_size=0.2,
+        random_state=RANDOM_STATE,
+        stratify=labels,
+    )
 
-data["message"] = data["message"].apply(clean_text)
+    vectorizer = TfidfVectorizer(lowercase=True, stop_words="english")
+    X_train_tfidf = vectorizer.fit_transform(X_train)
+    model = MultinomialNB()
+    model.fit(X_train_tfidf, y_train)
 
-# 4. Split data
-X = data["message"]
-y = data["label"]
+    joblib.dump(model, BASE_DIR / "spam_model.joblib")
+    joblib.dump(vectorizer, BASE_DIR / "vectorizer.joblib")
 
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y,
-    test_size=0.2,
-    random_state=42,
-    stratify=y
-)
+    print(f"Rows: {len(rows)} (ham={labels.count(0)}, spam={labels.count(1)})")
+    print(f"Train: {len(X_train)}; test: {len(X_test)}")
+    print("Saved spam_model.joblib and vectorizer.joblib")
 
-# 5. Convert text to numbers using TF-IDF
-vectorizer = TfidfVectorizer(stop_words="english")
 
-X_train_vectorized = vectorizer.fit_transform(X_train)
-X_test_vectorized = vectorizer.transform(X_test)
-
-# 6. Train model
-model = MultinomialNB()
-model.fit(X_train_vectorized, y_train)
-
-# 7. Evaluate model
-predictions = model.predict(X_test_vectorized)
-
-accuracy = accuracy_score(y_test, predictions)
-
-print("\nModel Evaluation")
-print("-------------------------")
-print("Accuracy:", round(accuracy * 100, 2), "%")
-print("\nClassification Report:")
-print(classification_report(y_test, predictions))
-print("\nConfusion Matrix:")
-print(confusion_matrix(y_test, predictions))
-
-# 8. Save model and vectorizer
-with open("spam_model.pkl", "wb") as file:
-    pickle.dump(model, file)
-
-with open("vectorizer.pkl", "wb") as file:
-    pickle.dump(vectorizer, file)
-
-print("\nModel and vectorizer saved successfully!")
+if __name__ == "__main__":
+    main()
