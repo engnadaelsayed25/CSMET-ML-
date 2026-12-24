@@ -1,21 +1,77 @@
-# Autism Screening Classification
+# مشروع كاشف الرسائل المزعجة (Spam Detection)
 
-A small machine-learning project that predicts the outcome of an autism screening questionnaire from a person's answers to its ten items, using Logistic Regression.
+مشروع تعليمي بيستخدم تعلم الآلة لتصنيف رسائل SMS المكتوبة بالإنجليزي إلى **Spam** (مزعجة) أو **Ham** (عادية). الموديل يقدّر احتمال الـ Spam، وبعدها يقارن الاحتمال بحدّ قرار مقداره `0.3`.
 
-## What the questionnaire is
-The AQ-10 (Autism Spectrum Quotient, 10 items) is a short screening questionnaire. Each of its ten items is answered with 0 or 1, and the total score is used as an indicator that a person may need a specialist assessment. It is a screening tool, not a diagnosis.
+## الفكرة ببساطة
 
-## How it works
-- Each record holds the ten item answers plus the person's age.
-- The data is split into 80% training and 20% test.
-- Logistic Regression is trained on the training set.
-- The model is evaluated with accuracy and F1-score, and a confusion matrix is printed.
+الكمبيوتر ما بيفهمش الكلمات مباشرة كأرقام. بنحوّل نص الرسالة إلى تمثيل رقمي اسمه **TF-IDF**، يدي وزنًا للكلمات المفيدة في الرسالة. بعد كده خوارزمية **Multinomial Naive Bayes** تتعلم أنماط الكلمات المرتبطة برسائل Spam وHam. الـ API يستقبل الرسالة ويرجع التصنيف واحتمال Spam.
 
-## Result
-Accuracy 1.000 and F1 1.000 on the test set. The score is high because the screening outcome is calculated from the same ten items, so the model learns the scoring rule rather than anything clinical.
+## الملفات
 
-## Run
-```bash
-pip install pandas scikit-learn
-python ml_project.py
+- `main.py`: تطبيق FastAPI، يحمّل ملفات الموديل ويفتح `GET /` و`POST /predict`.
+- `train.py`: ينزّل مجموعة البيانات، يقسمها للتدريب والاختبار، يدرّب Naive Bayes ويحفظ ملفات الموديل.
+- `evaluate.py`: يعيد نفس التقسيم، يقارن Naive Bayes وLogistic Regression، يطبع المقاييس ويحفظ الرسوم.
+- `index.html`: واجهة عربية RTL مستقلة فيها أمثلة سريعة وتتصل بالـ API المحلي.
+- `spam_model.joblib` و`vectorizer.joblib`: الموديل ومحوّل النصوص المحفوظان.
+
+## التشغيل على Windows
+
+افتح PowerShell في مجلد المشروع. لو المكتبات مش موجودة في بيئة Python عندك، ثبتها:
+
+```powershell
+python -m pip install fastapi uvicorn scikit-learn joblib numpy scipy matplotlib pandas
 ```
+
+لإعادة التدريب محليًا من مصدر البيانات المحدد في الكود:
+
+```powershell
+python train.py
+```
+
+للتقييم وحفظ الصور:
+
+```powershell
+python evaluate.py
+```
+
+سيُنشأ `confusion_matrices.png` لمصفوفتي الالتباس و`precision_recall_threshold.png` لمنحنى الدقة والاستدعاء مقابل الـ threshold.
+
+لتشغيل الخدمة:
+
+```powershell
+python -m uvicorn main:app --reload
+```
+
+افتح `index.html` في المتصفح. لازم تفضل نافذة الخادم شغالة أثناء استخدام الواجهة. ممكن كمان تتأكد من `http://127.0.0.1:8000/`، وتجرب `POST /predict` من صفحة `/docs`.
+
+## البيانات والتقسيم
+
+استخدمنا **SMS Spam Collection**: فيها 5,572 رسالة، منها 4,825 Ham و747 Spam. التقسيم كان 80% تدريب و20% اختبار، مع `stratify` للحفاظ على نسبة الفئات، و`random_state=42` لتكرار نفس التقسيم. إعدادات النصوص: `TfidfVectorizer(lowercase=True, stop_words="english")`.
+
+## النماذج والمقاييس
+
+قارنّا بين Multinomial Naive Bayes وLogistic Regression. الأرقام التالية من التشغيل السابق على 1,115 رسالة اختبار عند threshold قدره 0.5:
+
+| النموذج | Accuracy | Precision | Recall | F1 |
+|---|---:|---:|---:|---:|
+| Naive Bayes | 97.04% | 100% | 77.85% | 87.55% |
+| Logistic Regression | 96.77% | 100% | 75.84% | 86.26% |
+
+`evaluate.py` يطبع النتائج عند threshold `0.3`، وهو نفس الحد المستخدم في الـ API. قد تختلف هذه النتائج قليلًا حسب نسخة المكتبات أو نسخة البيانات وطريقة إعداد النموذج. استخدم مخرجات السكريبت كمرجع التسليم النهائي بعد تشغيله في بيئة المشروع.
+
+## ليه اخترنا threshold = 0.3؟
+
+الـ threshold هو الحد اللي عنده نقول إن الرسالة Spam. خفضه من 0.5 إلى 0.3 يجعل الموديل يلتقط رسائل Spam أكثر (**Recall أعلى**) مقابل احتمال أكبر لوسم رسالة عادية خطأ (**Precision أقل**). عند 0.3 كانت نتائج Naive Bayes: Precision 98.41%، Recall 83.22%، وF1 90.18%، مقابل F1 يساوي 87.55% عند 0.5.
+
+اخترنا 0.3 لأننا عايزين نوازن بين التقاط Spam وتجنب وضع الرسائل العادية في مجلد Spam، مع تحسن F1 في التجربة. لكن الاختيار اتعمل بالنظر إلى نتائج **بيانات الاختبار نفسها**؛ ده يخلي الأرقام متفائلة شوية، لأن الاختبار شارك في اختيار threshold. تقييم أدق يحتاج مجموعة تحقق مستقلة لاختيار الحد، ثم اختبار نهائي لم يُستخدم في الاختيار.
+
+## شرح سريع للدكتور
+
+- المشكلة: تصنيف نص ثنائي إلى Spam أو Ham.
+- البيانات: 5,572 رسالة SMS إنجليزية؛ الفئات غير متوازنة (Spam أقل من Ham).
+- تجهيز النص: TF-IDF مع تحويل الأحرف لصغيرة وإزالة كلمات الوقف الإنجليزية.
+- الخوارزميات: Multinomial Naive Bayes وLogistic Regression للمقارنة.
+- المقاييس: Accuracy للصحة العامة، Precision لتجنب إنذارات Spam الكاذبة، Recall لقياس الرسائل المزعجة التي اكتشفناها، وF1 لموازنة Precision وRecall.
+- الـ trade-off: threshold عند 0.3 يرفع Recall على حساب قليل من Precision؛ اخترناه لأن فوات Spam مهم، مع الانتباه أن الاختيار من بيانات الاختبار يجعل التقييم متفائلًا.
+
+> تنبيه: درجة الاحتمال هي تقدير صادر عن الموديل وليست ضمانًا لصحة التصنيف.

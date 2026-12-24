@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7fb">
+  <title>كاشف الرسائل المزعجة</title>
+  <style>
+    :root { color-scheme: light; --ink:#172033; --muted:#68758a; --line:#e4eaf2; --blue:#3459d5; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; font-family:Tahoma,"Segoe UI",sans-serif; color:var(--ink); background:radial-gradient(ellipse at 12% 4%,#e4ebff 0,transparent 36%),#f5f7fb; }
+    main { width:min(760px,calc(100% - 32px)); margin:48px auto; }
+    .brand { display:flex; align-items:center; gap:12px; margin:0 0 18px; color:#46536a; font-size:14px; font-weight:700 }
+    .icon { display:grid; place-items:center; width:40px; height:40px; border-radius:14px; background:#e4eaff; color:var(--blue); font-size:20px }
+    .card { background:#fff; border:1px solid var(--line); border-radius:24px; padding:clamp(22px,5vw,42px); box-shadow:0 20px 60px #18284b0d; }
+    h1 { margin:0 0 10px; font-size:clamp(25px,5vw,34px); letter-spacing:-.6px }
+    .intro { color:var(--muted); line-height:1.8; margin:0 0 28px; font-size:15px }
+    label { display:block; font-weight:700; margin-bottom:10px }
+    textarea { display:block; width:100%; min-height:150px; padding:15px; resize:vertical; border:1px solid #d8dfeb; border-radius:14px; outline:none; font:16px/1.7 Tahoma,"Segoe UI",sans-serif; direction:ltr; text-align:left; color:var(--ink); transition:border .2s,box-shadow .2s }
+    textarea:focus { border-color:#8298f1; box-shadow:0 0 0 4px #3459d51a }
+    .below { display:flex; justify-content:space-between; gap:12px; color:var(--muted); font-size:12px; margin:9px 2px 18px }
+    .samples-title { font-size:13px; color:#526078; font-weight:700; margin-bottom:9px }
+    .samples-hint { font-weight:400; color:var(--muted); margin-right:5px }
+    .samples { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:22px }
+    .sample { border:1px solid var(--line); border-radius:999px; padding:8px 12px; background:#fff; color:#4a566d; cursor:pointer; font-size:12px; transition:.15s }
+    .sample:hover { border-color:#9aabed; color:var(--blue); background:#f7f8ff }
+    .actions { display:flex; align-items:center; gap:12px }
+    .analyze { border:0; border-radius:12px; padding:13px 24px; background:var(--blue); color:white; font-size:15px; font-weight:700; cursor:pointer; box-shadow:0 7px 16px #3459d533; transition:transform .15s,opacity .15s }
+    .analyze:hover { transform:translateY(-1px) }.analyze:disabled { opacity:.65; cursor:wait; transform:none }
+    .status { color:var(--muted); font-size:13px }
+    .result { margin-top:24px; padding:20px; border-radius:16px; border:1px solid var(--line); background:#fbfcfe }
+    .result[hidden] { display:none }
+    .result.spam { background:#fff7f7; border-color:#ffd3d3 }.result.ham { background:#f3fbf7; border-color:#ccebd9 }
+    .result-top { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:15px }
+    .badge { display:inline-flex; align-items:center; gap:7px; font-size:18px; font-weight:800 }
+    .spam .badge { color:#bf3037 }.ham .badge { color:#18814c }
+    .percent { direction:ltr; color:#526078; font-size:14px; font-weight:700 }
+    .bar { height:10px; overflow:hidden; border-radius:20px; background:#e7ebf2; direction:ltr }
+    .fill { width:0; height:100%; border-radius:inherit; background:#e14b55; transition:width .35s ease }
+    .ham .fill { background:#22a064 }
+    .explain { color:var(--muted); line-height:1.7; margin:13px 0 0; font-size:12px }
+    .foot { text-align:center; color:#8590a2; font-size:12px; line-height:1.8; margin:18px 12px }
+    @media(max-width:520px) { main { margin:24px auto } .result-top { align-items:flex-start; flex-direction:column } .actions { align-items:flex-start; flex-direction:column } .analyze { width:100% } }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="brand"><span class="icon" aria-hidden="true">✉</span><span>مشروع تعلم الآلة · تصنيف الرسائل النصية</span></div>
+    <section class="card">
+      <h1>تحليل الرسائل النصية</h1>
+      <p class="intro">أدخل رسالة باللغة الإنجليزية لمعرفة تصنيف النموذج لها كرسالة عادية (Ham) أو غير مرغوب فيها (Spam).</p>
+      <form id="form">
+        <label for="message">نص الرسالة</label>
+        <textarea id="message" maxlength="5000" placeholder="مثال: Congratulations! You have won a free prize..." required></textarea>
+        <div class="below"><span>الرسائل المدعومة بالإنجليزي</span><span id="count">0 / 5000</span></div>
+        <div class="samples-title">أمثلة للتجربة <span class="samples-hint">اختر مثالًا ثم اضغط «تحليل الرسالة»</span></div>
+        <div class="samples">
+          <button class="sample" type="button" data-text="Hi Alex, are we still meeting for lunch today? Let me know what time works for you.">رسالة عادية</button>
+          <button class="sample" type="button" data-text="Congratulations! You have won a free prize. Call now to claim your reward!">عرض ترويجي</button>
+          <button class="sample" type="button" data-text="Your account may need attention. Please visit our website to review the details.">رسالة غير واضحة</button>
+        </div>
+        <div class="actions"><button class="analyze" id="submit" type="submit">تحليل الرسالة</button><span class="status" id="status" role="status"></span></div>
+      </form>
+      <section class="result" id="result" aria-live="polite" hidden>
+        <div class="result-top"><div class="badge" id="label"></div><div class="percent" id="percent"></div></div>
+        <div class="bar" role="progressbar" id="progress" aria-label="احتمال أن تكون الرسالة مزعجة" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="fill" id="fill"></div></div>
+        <p class="explain">النسبة المعروضة تقدير النموذج لاحتمال أن تكون الرسالة غير مرغوب فيها. يعتمد التصنيف على حدّ قرار مقداره 0.3، وقد لا يعكس السياق الكامل للرسالة.</p>
+      </section>
+    </section>
+    <p class="foot">الأداة للتجربة التعليمية. شغّل خادم API محليًا على <span dir="ltr">127.0.0.1:8000</span> قبل التحليل.</p>
+  </main>
+  <script>
+    const form = document.querySelector('#form');
+    const message = document.querySelector('#message');
+    const count = document.querySelector('#count');
+    const submit = document.querySelector('#submit');
+    const status = document.querySelector('#status');
+    const result = document.querySelector('#result');
+    message.addEventListener('input', () => count.textContent = `${message.value.length} / 5000`);
+    document.querySelectorAll('.sample').forEach(button => button.addEventListener('click', () => {
+      message.value = button.dataset.text;
+      count.textContent = `${message.value.length} / 5000`;
+      message.focus();
+    }));
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const text = message.value.trim();
+      if (!text) { status.textContent = 'يرجى إدخال نص الرسالة أولًا.'; return; }
+      submit.disabled = true;
+      status.textContent = 'جاري التحليل…';
+      result.hidden = true;
+      try {
+        const response = await fetch('http://127.0.0.1:8000/predict', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text })
+        });
+        if (!response.ok) throw new Error(`API returned ${response.status}`);
+        const data = await response.json();
+        const probability = Math.max(0, Math.min(1, Number(data.spam_probability)));
+        const percent = Math.round(probability * 100);
+        const isSpam = data.label === 'spam';
+        result.className = `result ${isSpam ? 'spam' : 'ham'}`;
+        document.querySelector('#label').textContent = isSpam ? '⚠ رسالة غير مرغوب فيها (Spam)' : '✓ رسالة عادية (Ham)';
+        document.querySelector('#percent').textContent = `${percent}% احتمال Spam`;
+        document.querySelector('#fill').style.width = `${percent}%`;
+        document.querySelector('#progress').setAttribute('aria-valuenow', percent);
+        result.hidden = false;
+        status.textContent = '';
+      } catch (error) {
+        status.textContent = 'تعذّر الاتصال. تأكد إن خادم API شغّال على المنفذ 8000.';
+      } finally { submit.disabled = false; }
+    });
+  </script>
+</body>
+</html>
